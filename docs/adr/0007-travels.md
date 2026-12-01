@@ -5,7 +5,7 @@
 - **Resolves:** introduces the Travel concept
 - **Changes requirements:** amends REQ-009, REQ-065, REQ-066; adds REQ-068 to REQ-078, REQ-081 and REQ-082
 - **Amends:** [ADR-0003](0003-sync-scopes.md) (travel entries carry copies of item metadata in travel scopes)
-- **Amended by:** [ADR-0008](0008-items-in-many-albums.md) (items can be in several albums too; the per-item cap counts albums and travels together)
+- **Amended by:** [ADR-0008](0008-items-in-many-albums.md) (items can be in several albums too; the per-item cap counts albums and travels together); [ADR-0011](0011-server-enforced-approvals.md) (the server accepts auto-added entries only while a travel is private, and a share only over what the review covered; a public link asks for public approval)
 
 ## Context
 
@@ -89,6 +89,8 @@ An item of the owner — a photo, video or note — **belongs** to a private tra
 
 It adds `auto` entries for items that qualify and removes `auto` entries that no longer qualify. Deterministic IDs make re-running it on several devices harmless.
 
+*Amended by ADR-0011:* the server accepts an `auto` entry only while the travel is private, and a removal by the rule only while the entry is still `auto`. A device that learns too late that the travel is shared offers its refused items for review instead.
+
 ### 4. Changing a travel's dates
 
 Dates can change at any time (REQ-069). What happens to the entries depends on the travel:
@@ -120,6 +122,8 @@ While a travel has other members or an active public link, **nothing is added au
 The review can be done offline. Sharing needs the network anyway (REQ-003), so it is applied once the review is complete and the device is online.
 
 **Returning to private** (removing the last member and the link) turns auto-add back on for items from then on. Earlier skips still stand.
+
+*Amended by ADR-0011:* the share commits only if the travel hasn't changed since the review. Approval for members is separate from approval for the public: in a travel with a public link, the review also asks whether to show the item publicly, and adding a link to a travel with members asks each owner about their items not yet approved as public.
 
 ### 6. Access, removal and deletion
 

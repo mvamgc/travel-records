@@ -81,7 +81,7 @@ graph TD
   - A saved area shows its exact size first, downloads as a few large, resumable range requests, and yields to text and previews (REQ-088).
   - Map requests go only to our own origin (REQ-091).
   - The owner can set, move or remove an item's location on the map. It is an ordinary field edit, and the server then removes the location embedded in the original (REQ-090).
-- **Travels (client):** the owner's devices apply the auto-add rule offline. An item joins a private travel when its local capture time falls within the travel's dates, unless the owner excluded it; an item without a capture time uses its local added time instead. The rule re-runs when items are added, capture times change or dates change. Changing the dates of a private travel that is in progress or finished first shows how many items will be added and removed (REQ-081). Shared and public travels get a full-screen review queue instead (REQ-071–REQ-077, REQ-082, ADR-0007). Albums can be created, or extended, from travels in progress or finished, by picking the user's own items (REQ-079, REQ-080).
+- **Travels (client):** the owner's devices apply the auto-add rule offline. An item joins a private travel when its local capture time falls within the travel's dates, unless the owner excluded it; an item without a capture time uses its local added time instead. The rule re-runs when items are added, capture times change or dates change. Changing the dates of a private travel that is in progress or finished first shows how many items will be added and removed (REQ-081). Shared and public travels get a full-screen review queue instead (REQ-071–REQ-077, REQ-082, ADR-0007). The server refuses items a device auto-added before it learned that the travel was shared, and the device offers them for review instead (REQ-096, ADR-0011). Albums can be created, or extended, from travels in progress or finished, by picking the user's own items (REQ-079, REQ-080).
 
 ## 3. Identity & auth
 
@@ -197,10 +197,10 @@ Single-table design; full key schema and indexes are deferred to `docs/lld/data-
 | **User** | account profile, settings |
 | **Album** | owner, title, permission mode |
 | **AlbumEntry** | links one item to one album, ID `{albumId}:{itemId}`; a copy of the item's metadata, rewritten by the server whenever the item changes (ADR-0008) |
-| **Travel** | owner, title, description, start and end (local dates, optionally with times); its own sync scope (ADR-0007) |
+| **Travel** | owner, title, description, start and end (local dates, optionally with times); `shared` while it has other members or a public link (ADR-0011); its own sync scope (ADR-0007) |
 | **TravelEntry** | links one item to one travel, ID `{travelId}:{itemId}`; origin `auto` or `manual`; a copy of the item's metadata, rewritten by the server whenever the item changes |
 | **TravelExclusion** | an item the owner removed from, or declined for, a travel; lives in the owner's personal scope, so members never see it |
-| **Item** | photo / video / note, always in its owner's personal scope and in several albums and travels through entries, up to a maximum per item (ADR-0008); caption, geotag, local capture time and local added time (for travels), per-field HLC stamps, timestamps, `deletedAt?` (tombstone), media state per representation (`uploading` → `available`) |
+| **Item** | photo / video / note, always in its owner's personal scope and in several albums and travels through entries, up to a maximum per item (ADR-0008); caption, geotag, local capture time and local added time (for travels), `public` (approved for public links, ADR-0011), per-field HLC stamps, timestamps, `deletedAt?` (tombstone), media state per representation (`uploading` → `available`) |
 | **Membership** | which user has which role (owner/contributor/viewer) on an album or travel; one copy in the album's or travel's scope, one in the member's personal scope |
 | **FriendEdge** | friend relationship + state (pending/accepted); one copy in each user's personal scope |
 | **PublicLink** | token, album or travel ID, `expiresAt?`, `revoked` |
@@ -261,7 +261,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 
 - **Metadata:** `public-viewer` never returns geotags, precise or approximate, and public pages have no map.
 - **Photos:** public viewers get previews only. After checking a preview's digest, the server rewrites it without re-encoding and keeps only an allowlist of parts, such as the image data and the colour profile. EXIF, XMP and unknown metadata are dropped even if a client sent them (REQ-067).
-- **Videos:** the `public-media` job writes a copy to `public/` with location metadata, and the samples of any track other than video or audio, overwritten in place. Nothing is re-encoded and no offsets change. Copies are made when a link is created, or on first view; until then, viewers see the video's still frame. The daily purge deletes a copy once no album or travel holding the video has an active link.
+- **Videos:** the `public-media` job writes a copy to `public/` with location metadata, and the samples of any track other than video or audio, overwritten in place. Nothing is re-encoded and no offsets change. Copies are made only for videos approved as public (ADR-0011), when a link is created or on first view; until then, viewers see the video's still frame. The daily purge deletes a copy once the video is no longer approved, or no album or travel holding it has an active link.
 - **Members** see location just as the owner does (REQ-065). Once the owner sets, moves or removes an item's location, the server removes the location embedded in its original, so members see only the location the owner chose (REQ-090, ADR-0010).
 
 ## 8. Sharing, collaboration & public links
@@ -269,12 +269,12 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 - **Friends graph** — request / accept / remove between accounts (REQ-035).
 - **Album shares** — grant a friend `viewer` or `contributor` via a Membership record (REQ-034). Contributors add their own items and may edit/delete only those (REQ-039, REQ-040), enforced server-side by owner checks. An item can be in several albums, through entries, up to the per-item maximum (ADR-0008). When a member loses access, their entries are removed and the items stay in their library (REQ-059). Deleting an album removes its entries and deletes no items (REQ-060).
 - **Travels** — shared like albums, with `viewer` and `contributor` roles and public links (REQ-074). An item can be in several travels, through entries, up to the same maximum (REQ-070).
-  - While a travel is shared or public, nothing is added automatically. Each item's owner approves candidates one by one, full screen (REQ-075).
+  - While a travel is shared or public, nothing is added automatically. Each item's owner approves candidates one by one, full screen (REQ-075). The server enforces this: it accepts an `auto` entry only while the travel is private (REQ-096, ADR-0011).
   - Narrowing a shared travel's dates never removes entries silently; the owner is offered to remove the ones now outside (REQ-082).
-  - Sharing a private travel first runs that review over the items already in it (REQ-076).
+  - Sharing a private travel first runs that review over the items already in it, and the server accepts the share only if the travel hasn't changed since (REQ-076, ADR-0011).
   - Skipped items are recorded only in the owner's personal scope (REQ-077).
   - A member who loses access loses their entries; the items stay in their library (ADR-0007).
-- **Public links** — a high-entropy token maps to an album or travel; the `public-viewer` Lambda serves read-only content without location (previews for photos, still frames and location-free copies for videos; ADR-0006) through short-lived presigned media URLs. Revocation flips `revoked`; expiry checks `expiresAt`; both deny access immediately (REQ-036–REQ-038).
+- **Public links** — a high-entropy token maps to an album or travel; the `public-viewer` Lambda serves only items whose owners approved them as public (REQ-092–REQ-094, ADR-0011), read-only and without location (previews for photos, still frames and location-free copies for videos; ADR-0006) through short-lived presigned media URLs. Revocation flips `revoked`; expiry checks `expiresAt`; both deny access immediately (REQ-036–REQ-038). Creating a link, or adding an item to an album or travel that has one, asks each owner about their items not yet approved; until then they stay visible to members only (REQ-095).
 - **Social** — comments and reactions sync like any item and become visible to the album's or travel's members (REQ-042, REQ-043); revoking access or deleting the album or travel removes access to them (REQ-044).
 
 ## 9. Deletion, trash & retention
@@ -287,7 +287,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 ## 10. Cross-cutting concerns
 
 - **Security:** no passwords, since sign-in uses emailed one-time codes; the API accepts access tokens only, and those tokens can't change the account's email address or ways to sign in, or delete it (ADR-0009); scoped, short-lived presigned URLs; server-side authorization on every owner/contributor action; high-entropy public tokens; least-privilege per-function IAM; CI deploys through OIDC roles with no stored AWS keys.
-- **Privacy:** public links serve photos as previews only, cleaned of embedded metadata on upload, and videos as still frames and location-free copies; geotags never appear in public responses. Album and travel members see location just as the owner does (REQ-016, REQ-041, REQ-065–REQ-067). Map data comes only from our own origin, so no third party sees which places users look at (REQ-091, ADR-0010).
+- **Privacy:** public links show only items their owners approved as public, and the server enforces every approval (ADR-0011). They serve photos as previews only, cleaned of embedded metadata on upload, and videos as still frames and location-free copies; geotags never appear in public responses. Album and travel members see location just as the owner does (REQ-016, REQ-041, REQ-065–REQ-067). Map data comes only from our own origin, so no third party sees which places users look at (REQ-091, ADR-0010).
 - **Resilience:** idempotent sync operations (client-generated IDs make creates safe to retry, and each update's HLC stamp lets the server recognise a retry, ADR-0004); backoff + durable outbox (REQ-028).
 - **Observability:** structured JSON logs (`tracing`) to CloudWatch per function; sync metrics worth surfacing for debugging the staged pipeline.
 - **Cost:** scale-to-zero stack (Lambda + DynamoDB on-demand + S3); main variable cost is media storage and egress.
@@ -306,6 +306,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 | [ADR-0008](adr/0008-items-in-many-albums.md) | Items live in their owner's library; albums hold entries, so an item can be in many albums | Accepted |
 | [ADR-0009](adr/0009-sign-in.md) | Sign-in: the app's own screens, an emailed one-time code, no passwords or redirects | Accepted |
 | [ADR-0010](adr/0010-maps.md) | Maps: MapLibre over a self-hosted OpenStreetMap basemap, tiles kept on the device, saved areas, locations set by the owner | Accepted |
+| [ADR-0011](adr/0011-server-enforced-approvals.md) | Approvals enforced by the server: auto-add only into private travels, sharing only over what was reviewed, and a public flag per item that public links require | Accepted |
 
 ## 12. Next documents
 - `docs/lld/` — per-component designs (sync engine, data-model key schema, media upload, auth/migration, sharing, map).

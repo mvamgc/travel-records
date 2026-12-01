@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 An early-stage POC. The design is mostly done; the code is a **walking skeleton**: one thin slice through every layer of ADR-0005, with no product features yet.
 
 - **Done:**
-  - requirements, the high-level design, and ADR-0001 to ADR-0010 (all Accepted);
+  - requirements, the high-level design, and ADR-0001 to ADR-0011 (all Accepted);
   - the walking skeleton: a Leptos PWA that boots offline and calls `GET /api/health` through CloudFront and API Gateway to the `sync` Lambda; `dev-server`; the CDK stacks; CI and deploy workflows.
 - **Next:**
   1. the validation spikes listed at the end of each ADR;
@@ -36,10 +36,10 @@ Treat offline operation and staged, resumable sync as primary requirements in al
 | Pull sync | Numbered change feeds per sync scope (one personal scope per user, one per album, one per travel). | ADR-0003 |
 | Conflicts | Per-field hybrid logical clock stamps; only concurrent edits to the same field conflict. | ADR-0004 |
 | Toolchain | Rust workspace, axum on Lambda (arm64), CDK in TypeScript, CloudFront as the single origin, GitHub Actions with OIDC. | ADR-0005 |
-| Public links | Photos as previews only; videos as still frames and location-free copies. | ADR-0006 |
+| Public links | Only items their owners approved as public, a flag per item. Photos as previews only; videos as still frames and location-free copies. | ADR-0006, ADR-0011 |
 | Maps | MapLibre over a self-hosted OpenStreetMap basemap: one PMTiles file in S3, read with range requests. Tiles live in IndexedDB (world overview, viewed places, saved areas). Owners can set, move or remove locations; the server then cleans the original. | ADR-0010 |
 | Albums | Items always live in their owner's personal scope. Albums, like travels, hold entries with metadata copies, so an item can be in many albums. | ADR-0008 |
-| Travels | Overlapping time-based collections. Private travels auto-add items by local capture time (added time only when there is none); shared and public ones need full-screen approval per item. | ADR-0007 |
+| Travels | Overlapping time-based collections. Private travels auto-add items by local capture time (added time only when there is none); shared and public ones need full-screen approval per item. The server enforces approvals, so a device with an old view of a travel can't publish to it. | ADR-0007, ADR-0011 |
 
 ## Documentation
 
