@@ -48,12 +48,15 @@ jobs:
 
   # Shows what a merge would change in dev. Skipped until the CI stack's roles
   # exist and AWS_DIFF_ROLE_DEV is set (infra/README.md), and for pull requests
-  # from forks, which get no OIDC token.
+  # from forks, which get no OIDC token. Also skipped for Dependabot's action
+  # updates: they don't change the stacks, and the new action versions
+  # shouldn't get AWS credentials before they're reviewed.
   diff:
     name: cdk diff against dev
     if: >-
       github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
       && vars.AWS_DIFF_ROLE_DEV != ''
     runs-on: ubuntu-latest
     permissions:

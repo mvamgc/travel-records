@@ -1,0 +1,19 @@
+# Keeps the pinned GitHub Actions current. Every action is pinned to a commit
+# SHA with its version in a comment; Dependabot updates both.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows; the composite setup action lives apart.
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: monthly
+    # A release must be a week old before it's proposed, so a compromised
+    # release has time to be noticed and pulled first.
+    cooldown:
+      default-days: 7
+    # One pull request for all of them.
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: CI
