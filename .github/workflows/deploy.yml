@@ -31,14 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ case(github.event_name == 'workflow_dispatch', 'prod', 'dev') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           web: true
       - name: Build the PWA
         working-directory: crates/client
         run: trunk build --release
-      - uses: aws-actions/configure-aws-credentials@v6
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ case(env.STAGE == 'prod', vars.AWS_DEPLOY_ROLE_PROD, vars.AWS_DEPLOY_ROLE_DEV) }}
           aws-region: us-east-1
