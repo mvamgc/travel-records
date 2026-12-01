@@ -5,6 +5,7 @@
 - **Resolves:** letting an item be in several albums, and building albums from travels
 - **Changes requirements:** amends REQ-009, REQ-059, REQ-060, REQ-070; adds REQ-079 and REQ-080
 - **Amends:** [ADR-0003](0003-sync-scopes.md) (where items live, and what losing access does); [ADR-0006](0006-public-media-location.md) (when a video's public copy is deleted); [ADR-0007](0007-travels.md) (the per-item cap now counts albums too)
+- **Amended by:** [ADR-0011](0011-server-enforced-approvals.md) (a public link on an album shows only items approved as public)
 
 ## Context
 
@@ -49,6 +50,8 @@ Comments and reactions on an item in an album are attached to its entry. They ex
 - **The album owner** can remove any entry. That never deletes the item.
 - **A member losing access** has their entries removed. Their items never left their library (REQ-059). A member can have many entries, so the `access-loss` job removes them in batches.
 - **Deleting an album** tombstones the album and its entries. No item is deleted, and items stay in their owners' libraries and in any other albums and travels (REQ-060).
+
+*Amended by ADR-0011:* a public link on an album shows only items their owners approved as public. Creating one, or adding an item to an album that has one, asks each owner about their items not yet approved; until then they stay visible to members only.
 
 ### 4. Albums from travels
 

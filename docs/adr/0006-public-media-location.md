@@ -4,7 +4,7 @@
 - **Date:** 2026-10-14
 - **Resolves:** HLD §7 open decision on sanitizing public media (strip on serve vs a pre-generated copy); HLD §11 ADR-0006
 - **Changes requirements:** amends REQ-025; adds REQ-065 to REQ-067
-- **Amended by:** [ADR-0007](0007-travels.md) (public links to travels follow the same rules; where this ADR says "album", it also covers travels); [ADR-0008](0008-items-in-many-albums.md) (a video can be in several albums, so its public copy stays while any of them has an active link); [ADR-0010](0010-maps.md) (once the owner edits an item's location, its original loses its embedded location; the in-place overwrite extends to photos)
+- **Amended by:** [ADR-0007](0007-travels.md) (public links to travels follow the same rules; where this ADR says "album", it also covers travels); [ADR-0008](0008-items-in-many-albums.md) (a video can be in several albums, so its public copy stays while any of them has an active link); [ADR-0010](0010-maps.md) (once the owner edits an item's location, its original loses its embedded location; the in-place overwrite extends to photos); [ADR-0011](0011-server-enforced-approvals.md) (public links show only items approved as public; video copies only for those)
 
 ## Context
 
@@ -44,6 +44,8 @@ Decision drivers, in priority order:
 
 There is no map on public pages.
 
+*Amended by ADR-0011:* public viewers see only items whose owners approved them as public. Other items don't appear in any form.
+
 ### 2. Previews are cleaned on upload
 
 After a preview's SHA-256 has been checked against `Repr-Digest` (ADR-0001), the server rewrites the file **without re-encoding it**. It keeps only an allowlist of parts (REQ-067):
@@ -78,6 +80,8 @@ A public copy is made only for a video whose original is `available` and whose a
 **When copies are deleted:** the daily `purge` job (ADR-0003) deletes copies whose album has no active link, whose link has expired, or whose item has left the album or been deleted.
 
 *Amended by ADR-0008:* a video can be in several albums, so its copy is deleted only once no album holding it has an active, unexpired link, or once the video is deleted.
+
+*Amended by ADR-0011:* copies are made only for videos approved as public, and deleted once that approval is withdrawn.
 
 Revoking a link takes effect at once anyway, because `public-viewer` refuses the token (REQ-037). The presigned URLs it has already issued are short-lived.
 

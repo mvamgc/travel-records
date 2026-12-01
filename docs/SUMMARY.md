@@ -15,3 +15,4 @@
   - [ADR-0008: Items in many albums](adr/0008-items-in-many-albums.md)
   - [ADR-0009: Sign-in](adr/0009-sign-in.md)
   - [ADR-0010: Maps](adr/0010-maps.md)
+  - [ADR-0011: Approvals enforced by the server](adr/0011-server-enforced-approvals.md)

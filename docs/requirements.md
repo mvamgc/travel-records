@@ -74,7 +74,7 @@
 ## 7. Sharing & Collaboration
 - **REQ-034** — WHEN a signed-in user shares an album with a friend, THEN that friend SHALL gain access per the album's permission (view or contribute).
 - **REQ-035** — The app SHALL support a friends graph: sending, accepting, and removing friend relationships between accounts.
-- **REQ-036** — WHEN a user generates a public link for an album, THEN anyone with the link SHALL view it without an account.
+- **REQ-036** — WHEN a user generates a public link for an album, THEN anyone with the link SHALL view it without an account, seeing the items their owners approved to be shown publicly (REQ-093).
 - **REQ-037** — WHEN a user revokes a public link, THEN subsequent access via that link SHALL be denied.
 - **REQ-038** — IF a public link has an expiry AND it has passed, THEN access via that link SHALL be denied.
 - **REQ-039** — WHEN a contributor adds a photo/note to a shared album, THEN it SHALL appear to other members after sync.
@@ -83,6 +83,10 @@
 - **REQ-059** — WHEN a member loses access to an album, THEN the items that member contributed SHALL be removed from the album while staying in the member's personal library, and their devices SHALL delete their local copies of the album's remaining content.
 - **REQ-060** — WHEN an owner deletes an album, THEN the app SHALL NOT delete its items; they SHALL stay in their owners' libraries and in any other albums and travels.
 - **REQ-066** — WHEN an album or travel is viewed via a public link, THEN photos SHALL be served only as downsized previews and videos only as their still-frame previews and as copies with location metadata removed, and no location data, precise or approximate, SHALL be shown.
+- **REQ-092** — Each photo, video and note SHALL carry its owner's approval to be shown publicly, off until the owner gives it; only the item's owner SHALL give or withdraw it, and SHALL be able to do so offline (ADR-0011).
+- **REQ-093** — WHEN an album or travel is viewed via a public link, THEN only items whose owners approved them to be shown publicly SHALL be served, and other items SHALL NOT be shown or counted in any form.
+- **REQ-094** — WHEN the owner withdraws an item's public approval, THEN the item SHALL no longer be served through any public link.
+- **REQ-095** — WHEN an album or travel gets a public link, or an item joins one that has an active public link, THEN the app SHALL ask the item's owner, full screen, whether to show it publicly, unless it is already approved; until the owner approves, the item SHALL stay visible to members only.
 
 ## 8. Social Interaction
 - **REQ-042** — WHEN a viewer with access comments on a shared album/photo, THEN the comment SHALL sync and become visible to other members.
@@ -109,7 +113,8 @@
 - **REQ-082** — WHEN the owner changes the dates of a shared or public travel, THEN the app SHALL NOT add or remove items automatically: items that newly qualify SHALL go to their owners for approval (REQ-075), and IF entries fall outside the new dates, THEN the app SHALL offer the owner to remove them.
 - **REQ-074** — A travel SHALL be shareable with friends and through public links in the same way as an album; REQ-034–REQ-044, REQ-059 and REQ-066 SHALL apply to travels.
 - **REQ-075** — WHILE a travel is shared or has an active public link, the app SHALL NOT add items to it automatically; WHEN an item qualifies under REQ-071, THEN the app SHALL show it full screen, in good resolution, to the item's owner and add it only if the owner approves.
-- **REQ-076** — WHEN a private travel is shared or gets a public link, THEN the app SHALL first have the owner review, full screen, every item already in it, and SHALL remove declined items before anyone else can see the travel.
+- **REQ-076** — WHEN a private travel is shared or gets a public link, THEN the app SHALL first have the owner review, full screen, every item already in it, including items added on the owner's other devices, and SHALL remove declined items before anyone else can see the travel; the server SHALL refuse to share the travel IF it changed after the review (ADR-0011).
+- **REQ-096** — IF a device adds an item to a travel automatically before it learns that the travel is shared or has a public link, THEN the server SHALL refuse the addition, and the app SHALL offer the item to its owner for review instead (REQ-075).
 - **REQ-077** — An item declined for a travel SHALL NOT be offered again for that travel, and SHALL NOT be visible to the travel's other members in any form.
 - **REQ-078** — WHEN a travel is deleted, THEN the app SHALL NOT delete its items.
 - **REQ-079** — WHEN a user creates an album from travels, THEN the app SHALL let the user select one or more travels that are in progress or finished, SHALL offer only the user's own photos, videos and notes from those travels, and SHALL add the chosen items to the new album (ADR-0008).
