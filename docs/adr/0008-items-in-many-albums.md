@@ -5,7 +5,7 @@
 - **Resolves:** letting an item be in several albums, and building albums from travels
 - **Changes requirements:** amends REQ-009, REQ-059, REQ-060, REQ-070; adds REQ-079 and REQ-080
 - **Amends:** [ADR-0003](0003-sync-scopes.md) (where items live, and what losing access does); [ADR-0006](0006-public-media-location.md) (when a video's public copy is deleted); [ADR-0007](0007-travels.md) (the per-item cap now counts albums too)
-- **Amended by:** [ADR-0011](0011-server-enforced-approvals.md) (a public link on an album shows only items approved as public)
+- **Amended by:** [ADR-0011](0011-server-enforced-approvals.md) (a public link on an album shows only items approved as public); [ADR-0012](0012-adding-and-removing-entries.md) (a removed entry keeps no copy, and adding the item back revives it; restoring an album brings back its entries)
 
 ## Context
 
@@ -42,6 +42,8 @@ An `AlbumEntry` record in the album scope links one item to one album, using the
 
 **Adding** an item to an album creates an entry; **removing** it tombstones the entry. Item records never move between scopes, so ADR-0003's moved-out markers are no longer needed.
 
+*Amended by ADR-0012:* the tombstone keeps no copy of the item, and adding the item back clears its `deletedAt` instead of creating the entry again.
+
 Comments and reactions on an item in an album are attached to its entry. They exist only in that album's context and are tombstoned when the entry is removed.
 
 ### 3. Sharing, access loss and deletion
@@ -49,7 +51,7 @@ Comments and reactions on an item in an album are attached to its entry. They ex
 - **Contributors** add their own items to someone else's album by creating entries (REQ-039). They can remove only their own entries and edit only their own items (REQ-040).
 - **The album owner** can remove any entry. That never deletes the item.
 - **A member losing access** has their entries removed. Their items never left their library (REQ-059). A member can have many entries, so the `access-loss` job removes them in batches.
-- **Deleting an album** tombstones the album and its entries. No item is deleted, and items stay in their owners' libraries and in any other albums and travels (REQ-060).
+- **Deleting an album** tombstones the album and its entries. No item is deleted, and items stay in their owners' libraries and in any other albums and travels (REQ-060). *Amended by ADR-0012:* restoring the album from the trash brings back the entries its deletion removed.
 
 *Amended by ADR-0011:* a public link on an album shows only items their owners approved as public. Creating one, or adding an item to an album that has one, asks each owner about their items not yet approved; until then they stay visible to members only.
 
