@@ -95,7 +95,7 @@ Every response, pages and API alike, carries security headers: HSTS, `X-Content-
 
 **Why one origin:**
 
-- **No CORS at all, so no preflight requests.** With separate domains, every `PATCH` carrying `Upload-Offset` would first need an `OPTIONS` round trip. Browsers cache preflight answers per URL, so each new `/uploads/{id}` would cost another one.
+- **No CORS at all, so no preflight requests.** With separate domains, every `PATCH` carrying `Upload-Offset` would first need an `OPTIONS` round trip. Browsers cache preflight answers per URL, so each new `/api/uploads/{id}` would cost another one.
 - **TLS ends at an edge location near the traveller**, which shortens handshakes on high-latency links.
 
 **Domains:**

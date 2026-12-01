@@ -8,7 +8,7 @@
 
 ## Context
 
-A user wants to **build albums from travels**: create a new album, or add to an existing one, by picking one or more travels and choosing items from those travels only. The same photo will often belong in several albums, for example "Rome" and "Best of Italy". So an item must be able to be in **any number of albums**, not at most one (REQ-009).
+A user wants to **build albums from travels**: create a new album, or add to an existing one, by picking one or more travels and choosing items from those travels only. The same photo will often belong in several albums, for example "Rome" and "Best of Italy". So an item must be able to be in **many albums**, not at most one (REQ-009).
 
 Until now, an item in an album *lived in* that album's sync scope (ADR-0003). Several things depended on that:
 
@@ -20,7 +20,7 @@ An item in several albums can't live in several scopes at once. ADR-0007 already
 
 Decision drivers, in priority order:
 
-1. An item is in any number of albums and travels, with one source of truth for its data.
+1. An item is in many albums and travels, with one source of truth for its data.
 2. One mechanism for albums and travels.
 3. Album sharing, access loss and deletion stay simple and safe.
 

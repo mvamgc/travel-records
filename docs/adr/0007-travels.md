@@ -50,7 +50,7 @@ Each travel has a scope, `travel#{travelId}`, holding:
 
 As with albums, a device discovers travels through membership records in the user's personal scope (ADR-0003). The owner has a membership record too.
 
-An item can be in any number of travels (REQ-070). Since ADR-0008 it can also be in any number of albums, and albums use the same entry mechanism.
+An item can be in several travels (REQ-070). Since ADR-0008 it can also be in several albums, and albums use the same entry mechanism. One cap counts both (decision 2).
 
 ### 2. Membership through travel entries
 

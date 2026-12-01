@@ -8,8 +8,8 @@ While traveling the internet connection is not always available. Travel records 
 # Project documentation
 - Requirements: docs/requirements.md
 - Architecture: docs/hld.md
-- Component designs: docs/lld/
-- Acceptance criteria: docs/ear.md
+- Component designs: docs/lld/ (not written yet)
+- Acceptance criteria: docs/ear.md (not written yet)
 - Decisions: docs/adr/
 - When implementing, always read the relevant LLD and docs/ear.md first.
 - When a design decision changes, update the relevant ADR/LLD in the same PR.

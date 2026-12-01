@@ -49,7 +49,7 @@ The client uploads up to three files at once, each one sequentially. It drops to
 
 ### 4. Creation is item-scoped and idempotent
 
-An upload is created with `POST /items/{itemId}/media/{kind}`, where `kind` is `preview` or `original`.
+An upload is created with `POST /api/items/{itemId}/media/{kind}`, where `kind` is `preview` or `original`.
 
 - If an upload for that item and kind is in progress with the same `Upload-Length` and `Repr-Digest`, the server returns it with its current offset. A retried POST never leaves an orphaned upload.
 - If that media is already `available`, the server says so.
@@ -91,7 +91,7 @@ Header names follow the IETF draft *Resumable Uploads for HTTP* (draft-ietf-http
 - there is no `104` interim response, which API Gateway cannot send;
 - the server knows the upload is complete from `Upload-Length`, so the client doesn't send `Upload-Complete`.
 
-### Create: `POST /items/{itemId}/media/{kind}`
+### Create: `POST /api/items/{itemId}/media/{kind}`
 
 | Header | Required | Meaning |
 |---|---|---|
@@ -105,12 +105,12 @@ The body, if present, is the file's bytes starting at offset 0. Uploading a whol
 
 Responses:
 
-- `201 Created` for a new upload. Headers: `Location: /uploads/{uploadId}`, `Upload-Offset`, `Upload-Length`, `Upload-Complete`, `Upload-Limit`.
+- `201 Created` for a new upload. Headers: `Location: /api/uploads/{uploadId}`, `Upload-Offset`, `Upload-Length`, `Upload-Complete`, `Upload-Limit`.
 - `200 OK` when a matching upload already exists (same headers as `201`), or when the media is already available (`Upload-Complete: ?1`).
 - `409 Conflict` when the item already has media of this kind with a different length or digest.
 - `404 Not Found` when the server doesn't know the item yet.
 
-### Append: `PATCH /uploads/{uploadId}`
+### Append: `PATCH /api/uploads/{uploadId}`
 
 | Header | Required | Meaning |
 |---|---|---|
@@ -127,11 +127,11 @@ Responses:
 - `400 Bad Request` when `Content-Digest` doesn't match, or the chunk would run past `Upload-Length`.
 - `410 Gone` when the upload has expired.
 
-### Status: `HEAD /uploads/{uploadId}`
+### Status: `HEAD /api/uploads/{uploadId}`
 
 Returns `Upload-Offset`, `Upload-Length`, `Upload-Complete` and `Upload-Limit`. The client uses it to resume after a lost response or an app restart.
 
-### Cancel: `DELETE /uploads/{uploadId}`
+### Cancel: `DELETE /api/uploads/{uploadId}`
 
 Discards the upload and its staged chunks. Returns `204`.
 
