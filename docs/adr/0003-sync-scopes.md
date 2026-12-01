@@ -71,7 +71,7 @@ A record carries the number of its latest change, so the "feed" is simply the sc
 
 ### 4. Pulling
 
-`POST /sync/pull` sends one cursor per scope the device knows about, e.g. `{"cursors": {"user#…": 1830, "album#…": 412}}`.
+`POST /api/sync/pull` sends one cursor per scope the device knows about, e.g. `{"cursors": {"user#…": 1830, "album#…": 412}}`.
 
 The server:
 
@@ -156,7 +156,7 @@ Other members' changes reach an open device within minutes. Live notifications a
   - transactional writes cost twice the write units. Metadata records are around 1 KB, so this is cheap;
   - each pull runs one query per scope. That is fine for tens of albums per user, and the summary in option 3 covers hundreds;
   - strongly consistent ordered reads push the key design towards partitioning by scope. With a local secondary index, a scope's records are capped at 10 GB, which is millions of metadata records;
-  - moving an item between scopes needs a marker plus two writes, and removing a busy contributor needs a background job.
+  - moving an item between scopes needs a marker plus two writes, and removing a busy contributor needs a background job. *Amended by ADR-0008:* items no longer move, so only the background job remains.
 - **Follow-ups:**
   - data-model LLD: keys, the index for ordered reads, the head record;
   - sync LLD: pull request and response format, page limits, resync procedure;

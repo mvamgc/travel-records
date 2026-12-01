@@ -24,7 +24,7 @@
 
 ## 2. Content Model (Albums, Photos, Videos, Notes)
 - **REQ-008** — WHEN a user creates an album, THEN the app SHALL assign a client-generated unique ID usable offline.
-- **REQ-009** — WHEN a user adds a photo or video, THEN the app SHALL allow an optional caption and association with any number of albums and travels (ADR-0008).
+- **REQ-009** — WHEN a user adds a photo or video, THEN the app SHALL allow an optional caption and association with several albums and travels, up to a maximum per item that counts albums and travels together (ADR-0008).
 - **REQ-010** — A note SHALL be creatable as (a) a standalone journal entry, (b) a caption on a photo/video, or (c) a note attached to an album.
 - **REQ-011** — WHEN a user records a video, IF the clip exceeds 30 seconds, THEN the app SHALL prevent saving it (or require trimming) to enforce the short-video limit.
 - **REQ-012** — WHEN any record is created or edited offline, THEN it SHALL persist to local storage immediately without requiring connectivity.
@@ -101,7 +101,7 @@
 ## 10. Travels
 - **REQ-068** — WHEN a user creates a travel, THEN the app SHALL record its title, description, and start and end dates (optionally with times), whether the trip is in the future, in progress or over, and SHALL work offline (ADR-0007).
 - **REQ-069** — The user SHALL be able to edit all of a travel's information before, during and after the trip.
-- **REQ-070** — A user SHALL be able to have several travels, including travels whose dates overlap; an item SHALL be able to belong to any number of travels, independently of its albums.
+- **REQ-070** — A user SHALL be able to have several travels, including travels whose dates overlap; an item SHALL be able to belong to several travels, independently of its albums, within the per-item maximum of REQ-009.
 - **REQ-071** — WHILE a travel is private, the app SHALL automatically include in it every photo, video and note of the owner whose local capture time falls within the travel's dates; for an item without a capture time, the local time it was added to the app SHALL be used instead.
 - **REQ-072** — The owner SHALL be able to remove an automatically included item from a travel and to add items from outside its dates; the app SHALL keep these choices whenever it re-applies REQ-071.
 - **REQ-073** — WHEN a travel's dates or an item's capture time change, THEN the app SHALL re-apply REQ-071, subject to REQ-072.

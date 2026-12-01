@@ -91,9 +91,11 @@ Each environment has one CloudFront distribution:
 
 *Amended by ADR-0010:* **`/tiles/*`** serves the map file from its own S3 bucket, through an origin access control, cached, with range requests and no sign-in.
 
+Every response, pages and API alike, carries security headers: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. The Content Security Policy joins them once Trunk's inline loader script has a hash or a nonce.
+
 **Why one origin:**
 
-- **No CORS at all, so no preflight requests.** With separate domains, every `PATCH` carrying `Upload-Offset` would first need an `OPTIONS` round trip. Browsers cache preflight answers per URL, so each new `/uploads/{id}` would cost another one.
+- **No CORS at all, so no preflight requests.** With separate domains, every `PATCH` carrying `Upload-Offset` would first need an `OPTIONS` round trip. Browsers cache preflight answers per URL, so each new `/api/uploads/{id}` would cost another one.
 - **TLS ends at an edge location near the traveller**, which shortens handshakes on high-latency links.
 
 **Domains:**

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import { Fn, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Duration, Fn, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { HttpApi } from 'aws-cdk-lib/aws-apigatewayv2';
 import { Certificate, CertificateValidation, ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
@@ -11,8 +11,11 @@ import {
   FunctionCode,
   FunctionEventType,
   FunctionRuntime,
+  HeadersFrameOption,
+  HeadersReferrerPolicy,
   HttpVersion,
   OriginRequestPolicy,
+  ResponseHeadersPolicy,
   ViewerProtocolPolicy,
 } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
@@ -86,6 +89,21 @@ export class Web extends Construct {
     }
     const domainNames: string[] | undefined = props.domain && [props.domain.name];
 
+    // On every response, pages and API alike. The Content Security Policy
+    // joins these once Trunk's inline loader script has a hash or a nonce.
+    const securityHeaders = new ResponseHeadersPolicy(this, 'SecurityHeaders', {
+      comment: `Travel Records ${Stack.of(this).stackName} security headers`,
+      securityHeadersBehavior: {
+        // The app's origin is HTTPS only, and its local data is tied to it.
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), override: true },
+        contentTypeOptions: { override: true },
+        // Nothing embeds the app, so no other page can frame it.
+        frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
+        // Pages never send their address to other sites; a public link's address holds its token.
+        referrerPolicy: { referrerPolicy: HeadersReferrerPolicy.NO_REFERRER, override: true },
+      },
+    });
+
     this.distribution = new Distribution(this, 'Distribution', {
       comment: `Travel Records ${Stack.of(this).stackName}`,
       defaultRootObject: 'index.html',
@@ -96,6 +114,7 @@ export class Web extends Construct {
         origin: S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+        responseHeadersPolicy: securityHeaders,
         functionAssociations: [{ function: spaRouting, eventType: FunctionEventType.VIEWER_REQUEST }],
       },
       additionalBehaviors: {
@@ -107,6 +126,7 @@ export class Web extends Construct {
           cachePolicy: CachePolicy.CACHING_DISABLED,
           // Everything but Host, which API Gateway needs to be its own name.
           originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          responseHeadersPolicy: securityHeaders,
         },
       },
     });

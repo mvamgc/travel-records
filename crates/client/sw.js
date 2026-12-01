@@ -31,8 +31,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  // The API is never cached here: offline data lives in IndexedDB.
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  // The API and the map file are never cached here: offline data and map
+  // tiles live in IndexedDB, and the map file is read with range requests,
+  // which the Cache API can't store (ADR-0010).
+  const passThrough = url.pathname.startsWith("/api/") || url.pathname.startsWith("/tiles/");
+  if (request.method !== "GET" || url.origin !== self.location.origin || passThrough) {
     return;
   }
   // Every page is the single-page app, so navigation always gets the cached shell.

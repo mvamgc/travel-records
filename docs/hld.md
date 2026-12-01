@@ -162,7 +162,7 @@ Every record belongs to a **sync scope**:
 
 Each scope numbers its changes. A record carries the number of its latest change, so a scope's feed is just its records in change order: current state, not history.
 
-- The device keeps one cursor per scope (per device and account) and sends them all in one `POST /sync/pull`. The server checks access, reads the scopes in parallel, and returns changed records, tombstones included, in small pages sized to the connection (REQ-006, REQ-039, REQ-042, REQ-046).
+- The device keeps one cursor per scope (per device and account) and sends them all in one `POST /api/sync/pull`. The server checks access, reads the scopes in parallel, and returns changed records, tombstones included, in small pages sized to the connection (REQ-006, REQ-039, REQ-042, REQ-046).
 - A new membership arriving in the personal scope makes the device read that album's or travel's scope from 0. When access ends, the scope comes back `gone`, and the device deletes its local copy of the album or travel (REQ-044, REQ-059).
 - If a cursor is older than the scope's purge horizon, the device resyncs that scope from 0 without discarding unsynced changes (REQ-062).
 - Devices pull on open, on focus, on reconnect, after each push, and on a timer (REQ-061).
@@ -175,9 +175,9 @@ Each scope numbers its changes. A record carries the number of its latest change
 - **Edge:** CloudFront in front of an API Gateway **HTTP API** (cheaper/simpler than REST API), on the same origin as the SPA, so there are no CORS preflights. Cognito JWT authorizer on owner routes; one unauthenticated route for public viewing. Routes live under `/api/…`. CloudFront also serves the map file under `/tiles/` from its own S3 bucket, with range requests and no sign-in; there is no server code for maps (ADR-0010).
 - **Functions** (split by concern to keep cold starts and IAM scope small):
   - `sync` — push and pull over sync scopes, conflict detection, scope change numbering (§4).
-  - `media` — create, append, status and cancel for resumable uploads: `POST /items/{id}/media/{kind}`, `PATCH`/`HEAD`/`DELETE /uploads/{id}` (§7).
+  - `media` — create, append, status and cancel for resumable uploads: `POST /api/items/{id}/media/{kind}`, `PATCH`/`HEAD`/`DELETE /api/uploads/{id}` (§7).
   - `media-assembler` — invoked asynchronously; joins staged chunks into the final S3 object and checks its SHA-256 (§7).
-  - `sharing` — friends graph, album and travel shares, public-link create/revoke; a background job that removes a member's entries when their access ends (§8).
+  - `sharing` — friends graph, album and travel shares, public-link create/revoke (§8).
   - `public-viewer` — token-validated, read-only access to publicly linked albums and travels: previews for photos, still frames and location-free copies for videos, no geotags (§7, ADR-0006).
   - `access-loss` and `purge` — jobs: removing a member's entries when their access ends (invoked asynchronously by `sharing`), and the scheduled purge of expired trash and deletion records (§8, §9).
   - `public-media` — job: makes location-free copies of videos in publicly linked albums and travels, when a link is created or on first view (§7).
@@ -200,7 +200,7 @@ Single-table design; full key schema and indexes are deferred to `docs/lld/data-
 | **Travel** | owner, title, description, start and end (local dates, optionally with times); its own sync scope (ADR-0007) |
 | **TravelEntry** | links one item to one travel, ID `{travelId}:{itemId}`; origin `auto` or `manual`; a copy of the item's metadata, rewritten by the server whenever the item changes |
 | **TravelExclusion** | an item the owner removed from, or declined for, a travel; lives in the owner's personal scope, so members never see it |
-| **Item** | photo / video / note, always in its owner's personal scope and in any number of albums and travels through entries (ADR-0008); caption, geotag, local capture time and local added time (for travels), per-field HLC stamps, timestamps, `deletedAt?` (tombstone), media state per representation (`uploading` → `available`) |
+| **Item** | photo / video / note, always in its owner's personal scope and in several albums and travels through entries, up to a maximum per item (ADR-0008); caption, geotag, local capture time and local added time (for travels), per-field HLC stamps, timestamps, `deletedAt?` (tombstone), media state per representation (`uploading` → `available`) |
 | **Membership** | which user has which role (owner/contributor/viewer) on an album or travel; one copy in the album's or travel's scope, one in the member's personal scope |
 | **FriendEdge** | friend relationship + state (pending/accepted); one copy in each user's personal scope |
 | **PublicLink** | token, album or travel ID, `expiresAt?`, `revoked` |
@@ -220,9 +220,9 @@ Media lives in S3 under per-owner prefixes, in up to four representations:
 ### Chunked, resumable upload (ADR-0001)
 Previews and originals use the same protocol. Media goes through the `media` Lambda in small chunks: 64 KiB to 4 MiB, sized by the client from measured throughput and changeable between requests. A dropped connection therefore wastes at most one small chunk (REQ-026, REQ-027).
 
-- **Create:** `POST /items/{itemId}/media/{preview|original}` with `Upload-Length` and the file's SHA-256 (`Repr-Digest`). The body may carry the first chunk or the whole file. Creation is idempotent per item and kind, so a retried POST returns the upload already in progress.
-- **Append:** `PATCH /uploads/{uploadId}` with `Upload-Offset`, a byte offset that must equal the server's committed offset. A mismatch, for example after a lost response, returns `409` with the correct offset.
-- **Resume:** `HEAD /uploads/{uploadId}` returns the committed offset.
+- **Create:** `POST /api/items/{itemId}/media/{preview|original}` with `Upload-Length` and the file's SHA-256 (`Repr-Digest`). The body may carry the first chunk or the whole file. Creation is idempotent per item and kind, so a retried POST returns the upload already in progress.
+- **Append:** `PATCH /api/uploads/{uploadId}` with `Upload-Offset`, a byte offset that must equal the server's committed offset. A mismatch, for example after a lost response, returns `409` with the correct offset.
+- **Resume:** `HEAD /api/uploads/{uploadId}` returns the committed offset.
 - **Assemble:** a single-request upload is written straight to its final key. Otherwise, after the last chunk, the `media-assembler` Lambda streams the staged chunks into an S3 multipart upload (≥5 MiB parts), checks the SHA-256, and marks the media `available`. Only then may the client evict its local original (REQ-049).
 
 The client uploads up to three files in parallel, each sequentially, and drops to one when interruptions increase.
@@ -234,12 +234,12 @@ sequenceDiagram
   participant D as DynamoDB
   participant S as S3
   participant A as Lambda media-assembler
-  C->>M: POST /items/{id}/media/original (Upload-Length, Repr-Digest, chunk at 0)
+  C->>M: POST /api/items/{id}/media/original (Upload-Length, Repr-Digest, chunk at 0)
   M->>S: put staging/{uid}/0-{len}
   M->>D: create upload, offset = len
-  M-->>C: 201 Location /uploads/{uid}, Upload-Offset
+  M-->>C: 201 Location /api/uploads/{uid}, Upload-Offset
   loop until Upload-Offset = Upload-Length
-    C->>M: PATCH /uploads/{uid} (Upload-Offset = n, chunk)
+    C->>M: PATCH /api/uploads/{uid} (Upload-Offset = n, chunk)
     alt n is the committed offset
       M->>S: put staging/{uid}/n-{len}
       M->>D: conditional update, offset n to n+len
@@ -267,8 +267,8 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 ## 8. Sharing, collaboration & public links
 
 - **Friends graph** — request / accept / remove between accounts (REQ-035).
-- **Album shares** — grant a friend `viewer` or `contributor` via a Membership record (REQ-034). Contributors add their own items and may edit/delete only those (REQ-039, REQ-040), enforced server-side by owner checks. An item can be in any number of albums, through entries (ADR-0008). When a member loses access, their entries are removed and the items stay in their library (REQ-059). Deleting an album removes its entries and deletes no items (REQ-060).
-- **Travels** — shared like albums, with `viewer` and `contributor` roles and public links (REQ-074). An item can be in any number of travels, through entries (REQ-070).
+- **Album shares** — grant a friend `viewer` or `contributor` via a Membership record (REQ-034). Contributors add their own items and may edit/delete only those (REQ-039, REQ-040), enforced server-side by owner checks. An item can be in several albums, through entries, up to the per-item maximum (ADR-0008). When a member loses access, their entries are removed and the items stay in their library (REQ-059). Deleting an album removes its entries and deletes no items (REQ-060).
+- **Travels** — shared like albums, with `viewer` and `contributor` roles and public links (REQ-074). An item can be in several travels, through entries, up to the same maximum (REQ-070).
   - While a travel is shared or public, nothing is added automatically. Each item's owner approves candidates one by one, full screen (REQ-075).
   - Narrowing a shared travel's dates never removes entries silently; the owner is offered to remove the ones now outside (REQ-082).
   - Sharing a private travel first runs that review over the items already in it (REQ-076).
