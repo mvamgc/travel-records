@@ -61,7 +61,7 @@ graph TD
 - **IndexedDB** — single local store for records, media blobs, the outbox queue, and map tiles (REQ-019, REQ-022).
 - **Map view** — MapLibre GL JS draws a self-hosted OpenStreetMap basemap under the markers of geotagged items. Tiles are stored on the device, so the map works offline in saved areas and recently viewed places (§2, ADR-0010).
 - **Sync engine** — drains the outbox in staged priority order, pulls server deltas, surfaces conflicts and sync status (§4, REQ-023–REQ-029).
-- **Service worker** — caches the app shell so the SPA boots offline (REQ-018).
+- **Service worker** — caches the app shell so the SPA boots offline (REQ-018), and downloads new versions in the background; a new version starts when the user taps **Restart**, or at the next launch (REQ-102, ADR-0013).
 - **CloudFront** — one HTTPS origin: serves the SPA from S3, serves the map file under `/tiles/`, and forwards `/api/*` to API Gateway, so the app never makes cross-origin API calls (ADR-0005, ADR-0010).
 - **API Gateway (HTTP API)** — behind CloudFront; JWT authorizer for owner routes, a separate unauthenticated route for public-link viewing.
 - **Lambda functions (Rust)** — partitioned by concern: sync, media upload, media assembly, sharing/social, public viewer (§5).
@@ -74,6 +74,7 @@ graph TD
 - **Rendering:** CSR SPA. No SSR; the only externally fetched HTML is the public share page, which is also served by the SPA shell + a public API call (kept simple for the POC; SEO is a non-goal).
 - **Local data layer:** a thin Rust/WASM repository over IndexedDB. Everything the UI reads comes from IndexedDB; the network is never on the UI's critical path.
 - **Outbox pattern:** every mutation writes the entity to IndexedDB **and** appends an operation to the outbox in one logical step (REQ-012). The UI reflects the local write immediately; the sync engine propagates it later. While the user is a guest, changes are not queued; migration queues the current state (§3).
+- **App versions:** decided in [ADR-0013](adr/0013-app-versions.md). A new build migrates the data on the device, queued changes included, from any earlier version in one IndexedDB upgrade that leaves the data unchanged if it fails (REQ-103). Records and fields the build doesn't know are kept unchanged and never overwritten (REQ-106). The app never restarts by itself; it offers to (REQ-102).
 - **Client-generated IDs:** entities get client-side UUIDs at creation so they are referenceable offline and stable across sync (REQ-008).
 - **Media pipeline (client):** on capture, the client produces a **downsized preview** (for a video, a still frame taken from it), strips location from it, and keeps the **original**. Preview + original are both stored locally and queued for staged upload, so others can see a video's still frame before its original arrives (REQ-024, REQ-025).
 - **Map (client):** decided in [ADR-0010](adr/0010-maps.md).
@@ -135,7 +136,7 @@ Each push carries the changed fields, the hybrid logical clock (HLC) stamp of th
 
 Several offline edits to the same record coalesce into one push.
 
-Failures are retried with backoff; queued ops persist until acknowledged or cancelled (REQ-028). Sync status/progress is surfaced to the UI (REQ-029).
+Failures are retried with backoff; queued ops persist until acknowledged or cancelled (REQ-028). Every request carries the app's protocol version. The server accepts older protocols for a 90-day window after a newer one ships, and answers `update required` below it; the client then holds its changes and keeps working locally until it restarts into the new version (REQ-104, REQ-105, ADR-0013). Sync status/progress is surfaced to the UI (REQ-029).
 
 ```mermaid
 sequenceDiagram
@@ -184,7 +185,7 @@ Each scope numbers its changes. A record carries the number of its latest change
   - `public-media` — job: makes location-free copies of videos in publicly linked albums and travels, when a link is created or on first view (§7).
   - `pre-token` — Cognito trigger: replaces the self-service scope in every access token with the scope the API requires (§3, ADR-0009).
 - **Runtime:** HTTP functions are `axum` routers behind `lambda_http`; jobs use `lambda_runtime`. `aws-sdk-rust` for DynamoDB/S3/Cognito. All are arm64 binaries of one `server` crate, built with `cargo-lambda`, and the same routers run locally as a `dev-server`.
-- **Infrastructure:** AWS CDK (TypeScript) in `infra/`, with one stack per environment (dev, prod) in one account. Deployed by GitHub Actions through OIDC (ADR-0005).
+- **Infrastructure:** AWS CDK (TypeScript) in `infra/`, with one stack per environment (dev, prod) in one account. Deployed by GitHub Actions through OIDC (ADR-0005). A deploy updates the functions before it uploads the site, so a new client never meets an old server, and fixes roll forward (ADR-0013).
 - **API style:** REST/JSON. Leptos server functions are not used: outbox operations must be stored and replayed later, which fits plain REST requests better than RPC calls.
 
 > **Decided: [ADR-0005](adr/0005-toolchain-and-deployment.md).** CDK (TypeScript) with `cargo-lambda`, axum per concern, CloudFront on one origin, GitHub Actions with OIDC.
@@ -290,7 +291,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 
 - **Security:** no passwords, since sign-in uses emailed one-time codes; the API accepts access tokens only, and those tokens can't change the account's email address or ways to sign in, or delete it (ADR-0009); scoped, short-lived presigned URLs; server-side authorization on every owner/contributor action; high-entropy public tokens; least-privilege per-function IAM; CI deploys through OIDC roles with no stored AWS keys.
 - **Privacy:** public links show only items their owners approved as public, and the server enforces every approval (ADR-0011). They serve photos as previews only, cleaned of embedded metadata on upload, and videos as still frames and location-free copies; geotags never appear in public responses. Album and travel members see location just as the owner does (REQ-016, REQ-041, REQ-065–REQ-067). Items removed from an album or travel leave nothing readable in it, even for members who join later (REQ-099, ADR-0012). Map data comes only from our own origin, so no third party sees which places users look at (REQ-091, ADR-0010).
-- **Resilience:** idempotent sync operations (client-generated IDs make creates safe to retry, and each update's HLC stamp lets the server recognise a retry, ADR-0004); backoff + durable outbox (REQ-028).
+- **Resilience:** idempotent sync operations (client-generated IDs make creates safe to retry, and each update's HLC stamp lets the server recognise a retry, ADR-0004); backoff + durable outbox (REQ-028); a device that comes back after any time offline keeps its changes, since local data migrates forward and the server accepts old protocols for a window (ADR-0013).
 - **Observability:** structured JSON logs (`tracing`) to CloudWatch per function; sync metrics worth surfacing for debugging the staged pipeline.
 - **Cost:** scale-to-zero stack (Lambda + DynamoDB on-demand + S3); main variable cost is media storage and egress.
 
@@ -310,8 +311,9 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 | [ADR-0010](adr/0010-maps.md) | Maps: MapLibre over a self-hosted OpenStreetMap basemap, tiles kept on the device, saved areas, locations set by the owner | Accepted |
 | [ADR-0011](adr/0011-server-enforced-approvals.md) | Approvals enforced by the server: auto-add only into private travels, sharing only over what was reviewed, and a public flag per item that public links require | Accepted |
 | [ADR-0012](adr/0012-adding-and-removing-entries.md) | Adding and removing entries: re-adding revives the record, the later choice wins without prompts, a person's choice beats the rule's, and removed items leave nothing behind | Accepted |
+| [ADR-0013](adr/0013-app-versions.md) | App versions: updates download in the background and start on Restart, local data migrates forward from any version, and the server accepts older protocols for 90 days | Accepted |
 
 ## 12. Next documents
 - `docs/lld/` — per-component designs (sync engine, data-model key schema, media upload, auth/migration, sharing, map).
-- `docs/ear.md` — EARS acceptance criteria pinning concrete values (trash window, preview dimensions, quota thresholds, token length, chunk-size bounds, upload concurrency, originals throughput threshold, upload lifetime, guest sign-in prompt trigger, refresh-token lifetime, sign-in attempt validity, sign-in renewal window, pull page size, periodic pull interval, deletion-record retention, maximum accepted clock skew, recent applied stamps per record, maximum albums and travels per item, world-overview zoom levels and size budget, viewed-places cache size, saved-area zoom levels and size limit, gap merged in area downloads; ADR-0001 to ADR-0004 and ADR-0008 to ADR-0010 propose initial values).
+- `docs/ear.md` — EARS acceptance criteria pinning concrete values (trash window, preview dimensions, quota thresholds, token length, chunk-size bounds, upload concurrency, originals throughput threshold, upload lifetime, guest sign-in prompt trigger, refresh-token lifetime, sign-in attempt validity, sign-in renewal window, pull page size, periodic pull interval, deletion-record retention, maximum accepted clock skew, recent applied stamps per record, maximum albums and travels per item, world-overview zoom levels and size budget, viewed-places cache size, saved-area zoom levels and size limit, gap merged in area downloads, server compatibility window, update check interval; ADR-0001 to ADR-0004, ADR-0008 to ADR-0010 and ADR-0013 propose initial values).
 - `docs/adr/` — the decisions in §11.

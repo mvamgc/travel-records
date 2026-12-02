@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 An early-stage POC. The design is mostly done; the code is a **walking skeleton**: one thin slice through every layer of ADR-0005, with no product features yet.
 
 - **Done:**
-  - requirements, the high-level design, and ADR-0001 to ADR-0012 (all Accepted);
+  - requirements, the high-level design, and ADR-0001 to ADR-0013 (all Accepted);
   - the walking skeleton: a Leptos PWA that boots offline and calls `GET /api/health` through CloudFront and API Gateway to the `sync` Lambda; `dev-server`; the CDK stacks; CI and deploy workflows.
 - **Next:**
   1. the validation spikes listed at the end of each ADR;
@@ -35,6 +35,7 @@ Treat offline operation and staged, resumable sync as primary requirements in al
 | Sign-in | The app's own screens call Cognito directly: email address plus an emailed one-time code, no passwords, no redirects. Sessions are renewed before they end. A trigger strips Cognito's self-service scope, so the app's tokens can't change the account; no email change in the app. | ADR-0009 |
 | Pull sync | Numbered change feeds per sync scope (one personal scope per user, one per album, one per travel). | ADR-0003 |
 | Conflicts | Per-field hybrid logical clock stamps; only concurrent edits to the same field conflict. Adding or removing an item in an album or travel never conflicts: the later choice wins, and a person's choice beats the travel rule's. | ADR-0004, ADR-0012 |
+| App versions | New builds download in the background and start when the user taps Restart, never by themselves. Local data, queued changes included, migrates forward from any earlier version. The server accepts older protocols for 90 days, then answers `update required`; deploys update the functions before the site. | ADR-0013 |
 | Toolchain | Rust workspace, axum on Lambda (arm64), CDK in TypeScript, CloudFront as the single origin, GitHub Actions with OIDC. | ADR-0005 |
 | Public links | Only items their owners approved as public, a flag per item. Photos as previews only; videos as still frames and location-free copies. | ADR-0006, ADR-0011 |
 | Maps | MapLibre over a self-hosted OpenStreetMap basemap: one PMTiles file in S3, read with range requests. Tiles live in IndexedDB (world overview, viewed places, saved areas). Owners can set, move or remove locations; the server then cleans the original. | ADR-0010 |

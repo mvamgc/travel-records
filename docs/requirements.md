@@ -49,6 +49,8 @@
 - **REQ-019** — All local data (records, metadata, image/video blobs, sync queue) SHALL be stored in IndexedDB.
 - **REQ-020** — WHILE offline, the app SHALL allow browsing, creating, and editing all locally available content.
 - **REQ-021** — WHEN local storage approaches the browser quota, THEN the app SHALL surface the condition and apply retention rules (§9) rather than failing silently.
+- **REQ-102** — WHEN a new version of the app is published, THEN the app SHALL download it in the background, resuming after interruptions, and SHALL offer, without blocking, to restart into it; it SHALL NOT restart by itself, and SHALL otherwise start the new version the next time it is opened (ADR-0013).
+- **REQ-103** — WHEN a new version of the app first starts, THEN it SHALL migrate the data stored on the device, including queued changes, from any earlier version; IF the migration fails, THEN the data SHALL be left as it was, and the app SHALL try again at the next start.
 
 ## 5. Sync Engine
 - **REQ-022** — WHILE offline, the app SHALL durably queue all create/update/delete operations in IndexedDB.
@@ -63,6 +65,9 @@
 - **REQ-053** — WHEN the user chooses "upload originals now", THEN the sync engine SHALL start full-resolution uploads regardless of REQ-052; WHEN the user chooses "hold originals", THEN it SHALL NOT upload them until the user releases the hold.
 - **REQ-061** — WHILE the app is open and online, it SHALL pull changes when it opens or regains focus, when connectivity returns, after each push, and at a periodic interval.
 - **REQ-062** — IF a device's sync position for some content is older than the server's deletion-record retention, THEN the app SHALL resynchronize that content and SHALL NOT discard unsynced local changes.
+- **REQ-104** — The server SHALL accept requests from earlier versions of the app for a compatibility window after a newer version changes the API (ADR-0013).
+- **REQ-105** — IF the server no longer supports the app's version, THEN the app SHALL keep every queued change, SHALL keep working with local data, and SHALL ask the user to restart into the new version to resume syncing.
+- **REQ-106** — WHEN the app receives data written by a newer version that it does not understand, THEN it SHALL keep that data unchanged, SHALL NOT overwrite it, and SHALL show content it cannot display as needing a newer version of the app.
 
 ## 6. Conflict Resolution
 - **REQ-030** — WHEN an incoming update changes a field that was changed concurrently since the version the update was based on, THEN the server SHALL flag a conflict for that field rather than silently overwriting; concurrent changes to different fields SHALL be merged. Whether an item is in an album or travel SHALL follow REQ-097 instead.
