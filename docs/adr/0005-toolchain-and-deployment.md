@@ -4,7 +4,7 @@
 - **Date:** 2026-10-14
 - **Resolves:** HLD §5 open decision on infrastructure-as-code and the Rust Lambda toolchain; HLD §11 ADR-0005
 - **Changes requirements:** none
-- **Amended by:** [ADR-0009](0009-sign-in.md) (no Cognito domain or callback URLs; the user pool uses the Essentials plan and SES; the app calls Cognito's API cross-origin at sign-in and token refresh; one more function, the `pre-token` Cognito trigger); [ADR-0010](0010-maps.md) (CloudFront also serves the map file under `/tiles/` from its own bucket)
+- **Amended by:** [ADR-0009](0009-sign-in.md) (no Cognito domain or callback URLs; the user pool uses the Essentials plan and SES; the app calls Cognito's API cross-origin at sign-in and token refresh; one more function, the `pre-token` Cognito trigger); [ADR-0010](0010-maps.md) (CloudFront also serves the map file under `/tiles/` from its own bucket); [ADR-0013](0013-app-versions.md) (a deploy updates the functions before the site; fixes roll forward)
 
 ## Context
 
@@ -115,6 +115,8 @@ Media downloads keep using presigned S3 URLs (HLD §4, §7). They are simple `GE
 | Manual trigger | Deploy the prod stack, gated by a protected GitHub `prod` environment. |
 
 AWS access goes through OIDC, so no AWS keys are stored in GitHub. There is one deploy role per environment, and the prod role can be assumed only from the `prod` environment.
+
+*Amended by ADR-0013:* within a deploy, the site is uploaded only after the functions are updated, so a new client never meets an old server. Fixes roll forward: the device's local schema version never goes down, so an older client build is never deployed again.
 
 ## Considered options
 
