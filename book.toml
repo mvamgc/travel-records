@@ -17,7 +17,7 @@ filters = ["docs/pandoc/mermaid.lua", "docs/pandoc/layout.lua"]
 include-in-header = ["docs/pandoc/style.typ"]
 
 [output.pandoc.profile.pdf.variables]
-papersize = "letter"
+papersize = "a4"
 fontsize = "12pt"
 linkcolor = "\\#1a5fb4"
 filecolor = "\\#1a5fb4"
