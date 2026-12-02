@@ -29,6 +29,7 @@
 - **REQ-011** — WHEN a user records a video, IF the clip exceeds 30 seconds, THEN the app SHALL prevent saving it (or require trimming) to enforce the short-video limit.
 - **REQ-012** — WHEN any record is created or edited offline, THEN it SHALL persist to local storage immediately without requiring connectivity.
 - **REQ-013** — Each record SHALL carry creation and last-modified timestamps, and each of its fields SHALL carry a hybrid logical clock stamp of its last change, sufficient to detect conflicting edits per field (ADR-0004).
+- **REQ-098** — WHEN a user adds an item to an album or travel it was removed from earlier, THEN the app SHALL add it as it would add an item that was never in it (ADR-0012).
 
 ## 3. Location & Maps
 - **REQ-014** — WHEN a photo/video/note is captured, IF device location is available and permitted, THEN the app SHALL store the geotag with the record.
@@ -64,12 +65,13 @@
 - **REQ-062** — IF a device's sync position for some content is older than the server's deletion-record retention, THEN the app SHALL resynchronize that content and SHALL NOT discard unsynced local changes.
 
 ## 6. Conflict Resolution
-- **REQ-030** — WHEN an incoming update changes a field that was changed concurrently since the version the update was based on, THEN the server SHALL flag a conflict for that field rather than silently overwriting; concurrent changes to different fields SHALL be merged.
+- **REQ-030** — WHEN an incoming update changes a field that was changed concurrently since the version the update was based on, THEN the server SHALL flag a conflict for that field rather than silently overwriting; concurrent changes to different fields SHALL be merged. Whether an item is in an album or travel SHALL follow REQ-097 instead.
 - **REQ-031** — WHEN a conflict is detected, THEN the app SHALL present both values of each conflicting field, with when each was edited, and prompt the user to choose which to keep.
 - **REQ-032** — WHILE a conflict is unresolved, the app SHALL preserve both local and server versions and SHALL NOT discard either.
 - **REQ-033** — WHEN the user resolves a conflict, THEN the chosen result SHALL sync to the server and propagate to the user's other devices.
 - **REQ-063** — WHEN an edit arrives for an item that was deleted concurrently, THEN the edit SHALL be applied to the item in the trash without prompting, and the editing device SHALL notify the user that the item is in the trash.
 - **REQ-064** — IF a sync operation is retried after its result was lost, THEN the server SHALL recognise it as already applied and SHALL NOT report a conflict.
+- **REQ-097** — IF an item is added to and removed from the same album or travel on different devices, or by different people, neither knowing of the other change, THEN the server SHALL apply the later choice without prompting; a person's choice SHALL take precedence over the app's automatic inclusion or removal (REQ-071) (ADR-0012).
 
 ## 7. Sharing & Collaboration
 - **REQ-034** — WHEN a signed-in user shares an album with a friend, THEN that friend SHALL gain access per the album's permission (view or contribute).
@@ -87,6 +89,7 @@
 - **REQ-093** — WHEN an album or travel is viewed via a public link, THEN only items whose owners approved them to be shown publicly SHALL be served, and other items SHALL NOT be shown or counted in any form.
 - **REQ-094** — WHEN the owner withdraws an item's public approval, THEN the item SHALL no longer be served through any public link.
 - **REQ-095** — WHEN an album or travel gets a public link, or an item joins one that has an active public link, THEN the app SHALL ask the item's owner, full screen, whether to show it publicly, unless it is already approved; until the owner approves, the item SHALL stay visible to members only.
+- **REQ-099** — WHEN an item is removed from an album or travel, THEN none of its content SHALL remain readable in it, AND a user who later gains access to the album or travel SHALL receive no trace of items removed from or declined for it before.
 
 ## 8. Social Interaction
 - **REQ-042** — WHEN a viewer with access comments on a shared album/photo, THEN the comment SHALL sync and become visible to other members.
@@ -98,6 +101,8 @@
 - **REQ-046** — A tombstone SHALL propagate via sync so the deletion reflects on all of the user's devices and on the server.
 - **REQ-047** — WHILE an item is in Trash AND within the retention window, the user SHALL be able to restore it.
 - **REQ-048** — WHEN an item's trash-retention window elapses, THEN it SHALL be permanently purged locally and on the server.
+- **REQ-100** — WHILE an item is in Trash, it SHALL NOT be shown to the members of the albums and travels that hold it, nor through public links; WHEN its owner restores it, THEN it SHALL appear in them again (ADR-0012).
+- **REQ-101** — WHEN a user restores an album or travel from Trash, THEN the items it held when it was deleted SHALL return to it, within the per-item maximum of REQ-009, and items removed from it before SHALL NOT.
 - **REQ-049** — WHEN a full-resolution photo/video is confirmed uploaded, THEN the app SHALL evict the local original and retain only the downsized preview.
 - **REQ-050** — WHEN a user opens content whose full-resolution original is not local, IF online, THEN the app SHALL re-download the original on demand.
 - **REQ-051** — IF offline and the full-resolution original was evicted, THEN the app SHALL display the downsized preview and indicate the original is available when online.
@@ -107,7 +112,7 @@
 - **REQ-069** — The user SHALL be able to edit all of a travel's information before, during and after the trip.
 - **REQ-070** — A user SHALL be able to have several travels, including travels whose dates overlap; an item SHALL be able to belong to several travels, independently of its albums, within the per-item maximum of REQ-009.
 - **REQ-071** — WHILE a travel is private, the app SHALL automatically include in it every photo, video and note of the owner whose local capture time falls within the travel's dates; for an item without a capture time, the local time it was added to the app SHALL be used instead.
-- **REQ-072** — The owner SHALL be able to remove an automatically included item from a travel and to add items from outside its dates; the app SHALL keep these choices whenever it re-applies REQ-071.
+- **REQ-072** — The owner SHALL be able to remove any item from a travel, whether it was included automatically or by hand, and to add items from outside its dates; the app SHALL keep these choices whenever it re-applies REQ-071.
 - **REQ-073** — WHEN a travel's dates or an item's capture time change, THEN the app SHALL re-apply REQ-071, subject to REQ-072.
 - **REQ-081** — WHEN the owner changes the dates of a private travel that is in progress or finished, THEN the app SHALL first show how many items the new dates will add and remove, and SHALL apply the change only if the owner confirms; items added by hand SHALL NOT be removed.
 - **REQ-082** — WHEN the owner changes the dates of a shared or public travel, THEN the app SHALL NOT add or remove items automatically: items that newly qualify SHALL go to their owners for approval (REQ-075), and IF entries fall outside the new dates, THEN the app SHALL offer the owner to remove them.
@@ -115,7 +120,7 @@
 - **REQ-075** — WHILE a travel is shared or has an active public link, the app SHALL NOT add items to it automatically; WHEN an item qualifies under REQ-071, THEN the app SHALL show it full screen, in good resolution, to the item's owner and add it only if the owner approves.
 - **REQ-076** — WHEN a private travel is shared or gets a public link, THEN the app SHALL first have the owner review, full screen, every item already in it, including items added on the owner's other devices, and SHALL remove declined items before anyone else can see the travel; the server SHALL refuse to share the travel IF it changed after the review (ADR-0011).
 - **REQ-096** — IF a device adds an item to a travel automatically before it learns that the travel is shared or has a public link, THEN the server SHALL refuse the addition, and the app SHALL offer the item to its owner for review instead (REQ-075).
-- **REQ-077** — An item declined for a travel SHALL NOT be offered again for that travel, and SHALL NOT be visible to the travel's other members in any form.
+- **REQ-077** — An item declined for or removed from a travel SHALL NOT be offered again for that travel or added to it automatically, unless someone adds it back by hand, and SHALL NOT be visible to the travel's other members in any form.
 - **REQ-078** — WHEN a travel is deleted, THEN the app SHALL NOT delete its items.
 - **REQ-079** — WHEN a user creates an album from travels, THEN the app SHALL let the user select one or more travels that are in progress or finished, SHALL offer only the user's own photos, videos and notes from those travels, and SHALL add the chosen items to the new album (ADR-0008).
 - **REQ-080** — WHEN a user adds items to an existing album from travels, THEN the app SHALL let the user select one or more travels that are in progress or finished, SHALL offer only the user's own photos, videos and notes from those travels that are not already in the album, and SHALL add the chosen items to it.

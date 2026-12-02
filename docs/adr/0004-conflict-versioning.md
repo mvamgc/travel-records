@@ -4,6 +4,7 @@
 - **Date:** 2026-10-14
 - **Resolves:** HLD §4 open decision on the versioning scheme; HLD §11 ADR-0004
 - **Changes requirements:** amends REQ-013, REQ-030, REQ-031 and a non-goal; adds REQ-063, REQ-064
+- **Amended by:** [ADR-0012](0012-adding-and-removing-entries.md) (records with derived IDs, such as entries, are created once; whether an item is in an album or travel is settled by the later choice, without prompts)
 
 ## Context
 
@@ -77,6 +78,8 @@ Inside the ADR-0003 transaction, the record write carries one condition: **for e
 Fields the operation doesn't change are never compared. Edits to different fields therefore never conflict, whether the other edit came from the user on another device or from the server (REQ-030).
 
 **Creates** use the condition "record does not exist". IDs are client-generated (REQ-008), so a create never collides with another one.
+
+*Amended by ADR-0012:* records whose ID is derived from what they link, such as album and travel entries, are created only once. Adding one back clears its `deletedAt`, and when an addition and a removal meet, the later choice applies without a conflict (option 5).
 
 ### 5. Retries
 

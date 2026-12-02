@@ -16,3 +16,4 @@
   - [ADR-0009: Sign-in](adr/0009-sign-in.md)
   - [ADR-0010: Maps](adr/0010-maps.md)
   - [ADR-0011: Approvals enforced by the server](adr/0011-server-enforced-approvals.md)
+  - [ADR-0012: Adding and removing entries](adr/0012-adding-and-removing-entries.md)

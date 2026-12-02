@@ -5,7 +5,7 @@
 - **Resolves:** introduces the Travel concept
 - **Changes requirements:** amends REQ-009, REQ-065, REQ-066; adds REQ-068 to REQ-078, REQ-081 and REQ-082
 - **Amends:** [ADR-0003](0003-sync-scopes.md) (travel entries carry copies of item metadata in travel scopes)
-- **Amended by:** [ADR-0008](0008-items-in-many-albums.md) (items can be in several albums too; the per-item cap counts albums and travels together); [ADR-0011](0011-server-enforced-approvals.md) (the server accepts auto-added entries only while a travel is private, and a share only over what the review covered; a public link asks for public approval)
+- **Amended by:** [ADR-0008](0008-items-in-many-albums.md) (items can be in several albums too; the per-item cap counts albums and travels together); [ADR-0011](0011-server-enforced-approvals.md) (the server accepts auto-added entries only while a travel is private, and a share only over what the review covered; a public link asks for public approval); [ADR-0012](0012-adding-and-removing-entries.md) (every removal by a person writes an exclusion, in the item owner's scope and with the entry; the rule never undoes a person's choice; restoring a travel brings back its entries)
 
 ## Context
 
@@ -80,6 +80,8 @@ An item of the owner — a photo, video or note — **belongs** to a private tra
 - *Removing* an auto-added item creates a `TravelExclusion` record in the **owner's personal scope**. Members never see it, and the rule never adds that item to that travel again.
 - *Adding* an item from outside the dates creates a `manual` entry. The rule never removes manual entries.
 
+*Amended by ADR-0012:* every removal by a person writes an exclusion, whatever the entry's origin, and adding the item back by hand removes it. The entry and the exclusion are written together, and the rule never adds back an item a person removed.
+
 **When the rule runs:** any of the owner's devices re-applies it offline:
 
 - when an item is added or imported;
@@ -131,6 +133,8 @@ The review can be done offline. Sharing needs the network anyway (REQ-003), so i
 - **Removing entries:** contributors can remove their own entries. The travel owner can remove any entry. An entry is a reference, so removing it never deletes the item.
 - **A member losing access** has their entries removed. Their items stay in their own library, so there is nothing to give back (compare REQ-059).
 - **Deleting a travel** tombstones the travel and its entries and **never deletes items** (REQ-078).
+
+*Amended by ADR-0012:* a removed entry keeps no copy of its item, and restoring a travel from the trash brings back the entries its deletion removed.
 - **Location:** members see location just as the owner does (REQ-065). Public links follow ADR-0006: previews only, no geotags, no map (REQ-066).
 
 ## Considered options

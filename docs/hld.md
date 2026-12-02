@@ -130,7 +130,8 @@ Each push carries the changed fields, the hybrid logical clock (HLC) stamp of th
 - **Never conflicts:**
   - edits to different fields, including server-side ones such as media state;
   - an edit to an item deleted elsewhere, which lands on the item in the trash (REQ-063);
-  - a retried push whose stamp the record already lists, which is answered as applied (REQ-064).
+  - a retried push whose stamp the record already lists, which is answered as applied (REQ-064);
+  - adding or removing an item in an album or travel: the server applies the later choice, and a person's choice beats the travel rule's (REQ-097, ADR-0012).
 
 Several offline edits to the same record coalesce into one push.
 
@@ -162,7 +163,7 @@ Every record belongs to a **sync scope**:
 
 Each scope numbers its changes. A record carries the number of its latest change, so a scope's feed is just its records in change order: current state, not history.
 
-- The device keeps one cursor per scope (per device and account) and sends them all in one `POST /api/sync/pull`. The server checks access, reads the scopes in parallel, and returns changed records, tombstones included, in small pages sized to the connection (REQ-006, REQ-039, REQ-042, REQ-046).
+- The device keeps one cursor per scope (per device and account) and sends them all in one `POST /api/sync/pull`. The server checks access, reads the scopes in parallel, and returns changed records, tombstones included (a read from 0 leaves out earlier ones, ADR-0012), in small pages sized to the connection (REQ-006, REQ-039, REQ-042, REQ-046).
 - A new membership arriving in the personal scope makes the device read that album's or travel's scope from 0. When access ends, the scope comes back `gone`, and the device deletes its local copy of the album or travel (REQ-044, REQ-059).
 - If a cursor is older than the scope's purge horizon, the device resyncs that scope from 0 without discarding unsynced changes (REQ-062).
 - Devices pull on open, on focus, on reconnect, after each push, and on a timer (REQ-061).
@@ -199,7 +200,7 @@ Single-table design; full key schema and indexes are deferred to `docs/lld/data-
 | **AlbumEntry** | links one item to one album, ID `{albumId}:{itemId}`; a copy of the item's metadata, rewritten by the server whenever the item changes (ADR-0008) |
 | **Travel** | owner, title, description, start and end (local dates, optionally with times); `shared` while it has other members or a public link (ADR-0011); its own sync scope (ADR-0007) |
 | **TravelEntry** | links one item to one travel, ID `{travelId}:{itemId}`; origin `auto` or `manual`; a copy of the item's metadata, rewritten by the server whenever the item changes |
-| **TravelExclusion** | an item the owner removed from, or declined for, a travel; lives in the owner's personal scope, so members never see it |
+| **TravelExclusion** | an item someone removed from, or its owner declined for, a travel; lives in the item owner's personal scope, so members never see it, and is written with the entry in one transaction (ADR-0012) |
 | **Item** | photo / video / note, always in its owner's personal scope and in several albums and travels through entries, up to a maximum per item (ADR-0008); caption, geotag, local capture time and local added time (for travels), `public` (approved for public links, ADR-0011), per-field HLC stamps, timestamps, `deletedAt?` (tombstone), media state per representation (`uploading` → `available`) |
 | **Membership** | which user has which role (owner/contributor/viewer) on an album or travel; one copy in the album's or travel's scope, one in the member's personal scope |
 | **FriendEdge** | friend relationship + state (pending/accepted); one copy in each user's personal scope |
@@ -207,7 +208,7 @@ Single-table design; full key schema and indexes are deferred to `docs/lld/data-
 | **Comment / Reaction** | attached to an album or travel, or to one of its entries; lives in that album's or travel's scope (ADR-0008) |
 | **ScopeHead** | number of the last committed change in a sync scope (ADR-0003) |
 
-Key access patterns the schema must serve: list albums by owner; list entries by album; list entries by travel; read a scope's records in change order from a cursor; resolve a public token → album or travel + its entries; list a user's friends; comments/reactions by target. Every record carries per-field HLC stamps and the stamps of its last few applied operations, for conflict detection and retry recognition (REQ-013, ADR-0004), and a `deletedAt` tombstone for soft delete (REQ-045, REQ-046).
+Key access patterns the schema must serve: list albums by owner; list entries by album; list entries by travel; read a scope's records in change order from a cursor; resolve a public token → album or travel + its entries; list a user's friends; comments/reactions by target. Every record carries per-field HLC stamps and the stamps of its last few applied operations, for conflict detection and retry recognition (REQ-013, ADR-0004), and a `deletedAt` tombstone for soft delete (REQ-045, REQ-046). Entries and exclusions, whose IDs are derived from what they link, are created once: removing one sets `deletedAt`, and adding it back clears it. An entry's tombstone keeps no copy of the item (ADR-0012).
 
 ## 7. Media storage & chunked upload
 
@@ -272,7 +273,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
   - While a travel is shared or public, nothing is added automatically. Each item's owner approves candidates one by one, full screen (REQ-075). The server enforces this: it accepts an `auto` entry only while the travel is private (REQ-096, ADR-0011).
   - Narrowing a shared travel's dates never removes entries silently; the owner is offered to remove the ones now outside (REQ-082).
   - Sharing a private travel first runs that review over the items already in it, and the server accepts the share only if the travel hasn't changed since (REQ-076, ADR-0011).
-  - Skipped items are recorded only in the owner's personal scope (REQ-077).
+  - Skipped and removed items are recorded only in their owner's personal scope, and the rule never adds them back (REQ-077, ADR-0012).
   - A member who loses access loses their entries; the items stay in their library (ADR-0007).
 - **Public links** — a high-entropy token maps to an album or travel; the `public-viewer` Lambda serves only items whose owners approved them as public (REQ-092–REQ-094, ADR-0011), read-only and without location (previews for photos, still frames and location-free copies for videos; ADR-0006) through short-lived presigned media URLs. Revocation flips `revoked`; expiry checks `expiresAt`; both deny access immediately (REQ-036–REQ-038). Creating a link, or adding an item to an album or travel that has one, asks each owner about their items not yet approved; until then they stay visible to members only (REQ-095).
 - **Social** — comments and reactions sync like any item and become visible to the album's or travel's members (REQ-042, REQ-043); revoking access or deleting the album or travel removes access to them (REQ-044).
@@ -281,13 +282,14 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 
 - Deletes are **tombstones** that sync everywhere and land items in **Trash** for a retention window, after which a scheduled purge removes them locally and server-side (REQ-045–REQ-048). Server-side purge runs as a scheduled job rather than plain DynamoDB TTL, so each scope's purge horizon advances with the deletions; the same job cleans up media files, and public video copies that no album or travel with an active link still holds (ADR-0006). Deletion records are kept for a retention period after the trash window, and a device whose cursor is older than that resyncs the affected scope (REQ-062, ADR-0003).
 - Deleting a travel removes its entries and never its items (REQ-078).
+- While an item is in the trash, members of its albums and travels and public viewers don't see it; restoring it brings it back. Restoring an album or travel brings back the entries its deletion removed, and only those (REQ-100, REQ-101, ADR-0012).
 - The client **evicts full-resolution originals after confirmed upload**, keeping only previews; originals are re-downloaded on demand when online, and shown as preview-with-indicator when offline (REQ-049–REQ-051).
 - When local storage nears quota, the client surfaces the condition and applies eviction rather than failing silently (REQ-021).
 
 ## 10. Cross-cutting concerns
 
 - **Security:** no passwords, since sign-in uses emailed one-time codes; the API accepts access tokens only, and those tokens can't change the account's email address or ways to sign in, or delete it (ADR-0009); scoped, short-lived presigned URLs; server-side authorization on every owner/contributor action; high-entropy public tokens; least-privilege per-function IAM; CI deploys through OIDC roles with no stored AWS keys.
-- **Privacy:** public links show only items their owners approved as public, and the server enforces every approval (ADR-0011). They serve photos as previews only, cleaned of embedded metadata on upload, and videos as still frames and location-free copies; geotags never appear in public responses. Album and travel members see location just as the owner does (REQ-016, REQ-041, REQ-065–REQ-067). Map data comes only from our own origin, so no third party sees which places users look at (REQ-091, ADR-0010).
+- **Privacy:** public links show only items their owners approved as public, and the server enforces every approval (ADR-0011). They serve photos as previews only, cleaned of embedded metadata on upload, and videos as still frames and location-free copies; geotags never appear in public responses. Album and travel members see location just as the owner does (REQ-016, REQ-041, REQ-065–REQ-067). Items removed from an album or travel leave nothing readable in it, even for members who join later (REQ-099, ADR-0012). Map data comes only from our own origin, so no third party sees which places users look at (REQ-091, ADR-0010).
 - **Resilience:** idempotent sync operations (client-generated IDs make creates safe to retry, and each update's HLC stamp lets the server recognise a retry, ADR-0004); backoff + durable outbox (REQ-028).
 - **Observability:** structured JSON logs (`tracing`) to CloudWatch per function; sync metrics worth surfacing for debugging the staged pipeline.
 - **Cost:** scale-to-zero stack (Lambda + DynamoDB on-demand + S3); main variable cost is media storage and egress.
@@ -307,6 +309,7 @@ Precise location must not leak on public links (REQ-016, REQ-041, REQ-066).
 | [ADR-0009](adr/0009-sign-in.md) | Sign-in: the app's own screens, an emailed one-time code, no passwords or redirects | Accepted |
 | [ADR-0010](adr/0010-maps.md) | Maps: MapLibre over a self-hosted OpenStreetMap basemap, tiles kept on the device, saved areas, locations set by the owner | Accepted |
 | [ADR-0011](adr/0011-server-enforced-approvals.md) | Approvals enforced by the server: auto-add only into private travels, sharing only over what was reviewed, and a public flag per item that public links require | Accepted |
+| [ADR-0012](adr/0012-adding-and-removing-entries.md) | Adding and removing entries: re-adding revives the record, the later choice wins without prompts, a person's choice beats the rule's, and removed items leave nothing behind | Accepted |
 
 ## 12. Next documents
 - `docs/lld/` — per-component designs (sync engine, data-model key schema, media upload, auth/migration, sharing, map).

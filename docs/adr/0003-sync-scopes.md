@@ -4,7 +4,7 @@
 - **Date:** 2026-10-14
 - **Resolves:** HLD §4 open decision on the change feed; HLD §11 ADR-0003
 - **Changes requirements:** adds REQ-059 to REQ-062
-- **Amended by:** [ADR-0007](0007-travels.md) (travel scopes; copies of item metadata in travel entries); [ADR-0008](0008-items-in-many-albums.md) (items always live in their owner's personal scope; albums hold entries)
+- **Amended by:** [ADR-0007](0007-travels.md) (travel scopes; copies of item metadata in travel entries); [ADR-0008](0008-items-in-many-albums.md) (items always live in their owner's personal scope; albums hold entries); [ADR-0012](0012-adding-and-removing-entries.md) (a read from 0 leaves out earlier tombstones)
 
 ## Context
 
@@ -85,6 +85,8 @@ The server:
 Pages are limited by size. The client picks the size from measured throughput, as it does for upload chunks (ADR-0001), within a server maximum. It advances a cursor only after storing the page locally. Pull is read-only, so a lost response is simply requested again.
 
 **New scopes** are found through the personal scope. When a new membership record arrives, the device adds that album's scope with cursor 0. The initial download is just a normal pull from 0.
+
+*Amended by ADR-0012:* a read from 0 leaves out the tombstones of removals made before it began, so a new member gets no trace of items removed before they joined.
 
 The client pushes its outbox before pulling. Its own changes come back with new numbers; it recognises them by their stamps (ADR-0004) and just advances the cursor.
 
